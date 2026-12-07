@@ -119,8 +119,9 @@ async function dash(){
     const [te,pe,sv,pr,po]=await Promise.all([c('enquiries'),getCountFromServer(query(collection(db,'enquiries'),where('status','==','pending'))).then(s=>s.data().count),c('services'),c('prices'),c('portfolio')]);
     view(`<div class="box"><h2>Dashboard</h2><div class="stats"><div class="stat"><b>${pe}</b>Pending enquiries</div><div class="stat"><b>${te}</b>Total enquiries</div><div class="stat"><b>${sv}</b>Services</div><div class="stat"><b>${pr}</b>Price rows</div><div class="stat"><b>${po}</b>Portfolio items</div></div></div>
     <div class="box"><h2>Pehli baar setup</h2><p class="hint">Agar website khali dikh rahi hai to ye button dabao. Ye aapke poster ki 8 services, 5 categories, dukaan ka address, phone aur time (5 PM–10 PM) daal dega. Jo pehle se hai usse nahi badlega. Prices khali rahenge.</p><button class="btn s" id="seed">Starter data daalo</button></div>
+    <div class="box"><h2>Sample price list</h2><p class="hint">Ye 9 service ke andaaze wale prices daal deta hai (typing ₹30, B&W xerox ₹2 vagairah). Ye sirf shuruaat ke liye hain, baad me Prices tab se apne hisaab se badal lo. Agar prices pehle se hain to ye kuch nahi karega.</p><button class="btn s" id="seedP">Sample prices daalo</button></div>
     <div class="box"><h2>Account</h2><button class="btn n" id="pw">Password reset email bhejo</button></div>`);
-    $('seed').onclick=seed;$('pw').onclick=async()=>{try{await sendPasswordResetEmail(auth,auth.currentUser.email);toast('Reset email bhej diya ✅')}catch(e){toast('Email nahi gaya')}};
+    $('seed').onclick=seed;$('seedP').onclick=seedPrices;$('pw').onclick=async()=>{try{await sendPasswordResetEmail(auth,auth.currentUser.email);toast('Reset email bhej diya ✅')}catch(e){toast('Email nahi gaya')}};
   }catch(e){fail(e)}
 }
 async function seed(){
@@ -133,6 +134,27 @@ async function seed(){
     let k=0;for(const [c,ic,o,n] of svs){k++;if(!await ex('services','svc_'+k))await setDoc(doc(db,'services','svc_'+k),{cat:'cat_'+c,icon:ic,order:o,available:true,visible:true,name:{gu:n[0],en:n[1],ur:n[2]},desc:{gu:'',en:'',ur:''}})}
     if(!await ex('settings','site'))await setDoc(doc(db,'settings','site'),{phone:'919723930541',email:'atozdigitalwork78@gmail.com',mapQuery:'C/37 Halima Park, Near Vasila Bus Stand, Bharuch, Gujarat, India',address:{gu:'C/37 હલીમા પાર્ક, વસીલા બસ સ્ટેન્ડ પાસે, ભરૂચ, ગુજરાત',en:'C/37 Halima Park, Near Vasila Bus Stand, Bharuch, Gujarat, India',ur:'C/37 حلیمہ پارک، واسیلہ بس اسٹینڈ کے پاس، بھروچ، گجرات'},hours:{open:'17:00',close:'22:00',days:[1,1,1,1,1,1,1],note:{gu:'',en:'',ur:''}},tagline:{gu:'વિશ્વાસભરી સેવા, ગુણવત્તાભર્યું કામ.',en:'Trusted service, quality work.',ur:'بھروسے مند خدمت، معیاری کام۔'},heroSub:{gu:'ટાઈપિંગ, ડિઝાઈન, DTP, પ્રિન્ટ અને ડિજિટલ સેવાઓ — ભરૂચમાં.',en:'Typing, design, DTP, printing and digital services in Bharuch.',ur:'ٹائپنگ، ڈیزائن، ڈی ٹی پی، پرنٹنگ اور ڈیجیٹل خدمات — بھروچ میں۔'},about:{gu:'',en:'',ur:''},priceNote:{gu:'',en:'',ur:''},social:{facebook:'',instagram:'',youtube:''}});
     toast('Starter data daal diya ✅');dash();
+  }catch(e){fail(e)}
+}
+
+async function seedPrices(){
+  try{
+    const ex=await getDocs(collection(db,'prices'));if(!ex.empty)return toast('Prices pehle se hain. Prices tab se badlo.');
+    if(!confirm('Sample prices daalne hain?'))return;
+    const pp=[['Per page','પ્રતિ પેજ','فی صفحہ'],['Per file','પ્રતિ ફાઈલ','فی فائل'],['Per design','પ્રતિ ડિઝાઈન','فی ڈیزائن']];
+    const rows=[
+     ['Typing (Gujarati / Hindi / English)','ટાઈપિંગ (ગુજરાતી / હિન્દી / અંગ્રેજી)','ٹائپنگ (گجراتی / ہندی / انگریزی)',0,'₹30'],
+     ['Arabic Typing','અરબી ટાઈપિંગ','عربی ٹائپنگ',0,'₹60'],
+     ['Arabic Calligraphy','અરબી કેલિગ્રાફી','عربی خطاطی',2,'₹200'],
+     ['Mobile Print (B&W)','મોબાઈલ પ્રિન્ટ (બ્લેક એન્ડ વ્હાઈટ)','موبائل پرنٹ (بلیک اینڈ وائٹ)',0,'₹3'],
+     ['Color Print / Xerox','કલર પ્રિન્ટ / ઝેરોક્ષ','کلر پرنٹ / زیروکس',0,'₹10'],
+     ['B&W Xerox','બ્લેક એન્ડ વ્હાઈટ ઝેરોક્ષ','بلیک اینڈ وائٹ زیروکس',0,'₹2'],
+     ['PDF Conversion','PDF કન્વર્ઝન','PDF کنورژن',1,'₹30'],
+     ['Visiting Card Design','વિઝિટિંગ કાર્ડ ડિઝાઈન','وزٹنگ کارڈ ڈیزائن',2,'₹150'],
+     ['DTP / Page Layout','DTP / પેજ લેઆઉટ','ڈی ٹی پی / پیج لے آؤٹ',0,'₹50']];
+    const en=['Per page','Per file','Per design'];let k=0;
+    for(const r of rows){k++;await setDoc(doc(db,'prices','price_'+k),{name:{gu:r[1],en:r[0],ur:r[2]},detail:{gu:pp[r[3]][1],en:en[r[3]],ur:pp[r[3]][2]},price:r[4],order:k*10})}
+    toast('Sample prices daal diye ✅');
   }catch(e){fail(e)}
 }
 
