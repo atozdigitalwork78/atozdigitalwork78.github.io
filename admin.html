@@ -116,12 +116,13 @@ async function dash(){
   busy();
   try{
     const c=n=>getCountFromServer(collection(db,n)).then(s=>s.data().count);
-    const [te,pe,sv,pr,po]=await Promise.all([c('enquiries'),getCountFromServer(query(collection(db,'enquiries'),where('status','==','pending'))).then(s=>s.data().count),c('services'),c('prices'),c('portfolio')]);
-    view(`<div class="box"><h2>Dashboard</h2><div class="stats"><div class="stat"><b>${pe}</b>Pending enquiries</div><div class="stat"><b>${te}</b>Total enquiries</div><div class="stat"><b>${sv}</b>Services</div><div class="stat"><b>${pr}</b>Price rows</div><div class="stat"><b>${po}</b>Portfolio items</div></div></div>
+    const [te,pe,sv,pr,po]=await Promise.all([c('enquiries'),getCountFromServer(query(collection(db,'enquiries'),where('status','==','pending'))).then(s=>s.data().count),getCountFromServer(query(collection(db,'services'),where('available','==',true))).then(s=>s.data().count),c('prices'),c('portfolio')]);
+    view(`<div class="box"><h2>Dashboard</h2><div class="stats"><div class="stat"><b>${pe}</b>Pending enquiries</div><div class="stat"><b>${te}</b>Total enquiries</div><div class="stat"><b>${sv}</b>Available services</div><div class="stat"><b>${pr}</b>Price rows</div><div class="stat"><b>${po}</b>Portfolio items</div></div></div>
     <div class="box"><h2>Pehli baar setup</h2><p class="hint">Agar website khali dikh rahi hai to ye button dabao. Ye aapke poster ki 8 services, 5 categories, dukaan ka address, phone aur time (5 PM–10 PM) daal dega. Jo pehle se hai usse nahi badlega. Prices khali rahenge.</p><button class="btn s" id="seed">Starter data daalo</button></div>
-    <div class="box"><h2>Sample price list</h2><p class="hint">Ye 9 service ke andaaze wale prices daal deta hai (typing ₹30, B&W xerox ₹2 vagairah). Ye sirf shuruaat ke liye hain, baad me Prices tab se apne hisaab se badal lo. Agar prices pehle se hain to ye kuch nahi karega.</p><button class="btn s" id="seedP">Sample prices daalo</button></div>
+    <div class="box"><h2>Sample price list</h2><p class="hint">Ye 10 service ke andaaze wale prices daal deta hai (typing ₹30, B&W xerox ₹2 vagairah). Ye sirf shuruaat ke liye hain, baad me Prices tab se apne hisaab se badal lo. Agar prices pehle se hain to ye kuch nahi karega.</p><button class="btn s" id="seedP">Sample prices daalo</button></div>
+    <div class="box"><h2>Website content (descriptions, hero, nayi services)</h2><p class="hint">Aapke diye hue hero text, tagline aur 8 services ke short + full descriptions teeno languages me bhar deta hai, Passport Size Photo ka card jodta hai aur Lamination ko "Coming Soon" ke sath jodta hai. Dhyan do: in 10 services ke naam, description aur details is text se badal jayenge. Prices, photos, enquiries aur baaki kuch nahi chhua jayega.</p><button class="btn s" id="seedC">Content daalo</button></div>
     <div class="box"><h2>Account</h2><button class="btn n" id="pw">Password reset email bhejo</button></div>`);
-    $('seed').onclick=seed;$('seedP').onclick=seedPrices;$('pw').onclick=async()=>{try{await sendPasswordResetEmail(auth,auth.currentUser.email);toast('Reset email bhej diya ✅')}catch(e){toast('Email nahi gaya')}};
+    $('seed').onclick=seed;$('seedP').onclick=seedPrices;$('seedC').onclick=seedContent;$('pw').onclick=async()=>{try{await sendPasswordResetEmail(auth,auth.currentUser.email);toast('Reset email bhej diya ✅')}catch(e){toast('Email nahi gaya')}};
   }catch(e){fail(e)}
 }
 async function seed(){
@@ -143,13 +144,14 @@ async function seedPrices(){
     if(!confirm('Sample prices daalne hain?'))return;
     const pp=[['Per page','પ્રતિ પેજ','فی صفحہ'],['Per file','પ્રતિ ફાઈલ','فی فائل'],['Per design','પ્રતિ ડિઝાઈન','فی ڈیزائن']];
     const rows=[
-     ['Typing (Gujarati / Hindi / English)','ટાઈપિંગ (ગુજરાતી / હિન્દી / અંગ્રેજી)','ٹائپنگ (گجراتی / ہندی / انگریزی)',0,'₹30'],
+     ['Typing (Gujarati / Hindi / English)','ટાઈપિંગ (ગુજરાતી / હિન્દી / અંગ્રેજી)','ٹائپنگ (گجراتی / ہندی / انگریزی / عربی)',0,'₹30'],
      ['Arabic Typing','અરબી ટાઈપિંગ','عربی ٹائپنگ',0,'₹60'],
+     ['Urdu Typing','ઉર્દૂ ટાઇપિંગ','اردو ٹائپنگ',0,'₹40'],
      ['Arabic Calligraphy','અરબી કેલિગ્રાફી','عربی خطاطی',2,'₹200'],
      ['Mobile Print (B&W)','મોબાઈલ પ્રિન્ટ (બ્લેક એન્ડ વ્હાઈટ)','موبائل پرنٹ (بلیک اینڈ وائٹ)',0,'₹3'],
-     ['Color Print / Xerox','કલર પ્રિન્ટ / ઝેરોક્ષ','کلر پرنٹ / زیروکس',0,'₹10'],
-     ['B&W Xerox','બ્લેક એન્ડ વ્હાઈટ ઝેરોક્ષ','بلیک اینڈ وائٹ زیروکس',0,'₹2'],
-     ['PDF Conversion','PDF કન્વર્ઝન','PDF کنورژن',1,'₹30'],
+     ['Color Print / Xerox','કલર પ્રિન્ટ / ઝેરોક્ષ','کلر پرنٹ / زیراکس',0,'₹10'],
+     ['B&W Xerox','બ્લેક એન્ડ વ્હાઈટ ઝેરોક્ષ','بلیک اینڈ وائٹ زیراکس',0,'₹2'],
+     ['PDF Conversion','PDF કન્વર્ઝન','پی ڈی ایف کنورژن',1,'₹30'],
      ['Visiting Card Design','વિઝિટિંગ કાર્ડ ડિઝાઈન','وزٹنگ کارڈ ڈیزائن',2,'₹150'],
      ['DTP / Page Layout','DTP / પેજ લેઆઉટ','ڈی ٹی پی / پیج لے آؤٹ',0,'₹50']];
     const en=['Per page','Per file','Per design'];let k=0;
@@ -158,22 +160,71 @@ async function seedPrices(){
   }catch(e){fail(e)}
 }
 
+const CONTENT=[
+ ['svc_1','typing','⌨️',10,['ટાઇપિંગ','Typing','ٹائپنگ'],
+  ['દસ્તાવેજો, પુસ્તકો અને અરજીઓ માટે વિવિધ ભાષાઓમાં ચોકસાઈભર્યું ટાઇપિંગ.','Accurate multilingual typing for documents, books and applications.','دستاویزات، کتابوں اور درخواستوں کے لیے درست اور معیاری ٹائپنگ۔'],
+  ['અમે વ્યક્તિગત, શૈક્ષણિક અને વ્યવસાયિક જરૂરિયાતો માટે વિવિધ ભાષાઓમાં ટાઇપિંગ સેવા પ્રદાન કરીએ છીએ. પત્રો, અરજીઓ, પુસ્તકો, હસ્તપ્રતો અને મહત્વપૂર્ણ દસ્તાવેજોનું ટાઇપિંગ ચોકસાઈ અને યોગ્ય ગોઠવણી સાથે કરવામાં આવે છે.\n\nઉપલબ્ધ ભાષાઓ: ગુજરાતી, હિન્દી, અંગ્રેજી, અરબી અને ઉર્દૂ.','We offer multilingual typing services for personal, educational and professional requirements. From letters and applications to books, manuscripts and important documents, we focus on accuracy, proper formatting and clear presentation.\n\nLanguages available: Gujarati, Hindi, English, Arabic and Urdu.','ہم ذاتی، تعلیمی اور پیشہ ورانہ ضروریات کے لیے مختلف زبانوں میں ٹائپنگ کی سہولت فراہم کرتے ہیں۔ خطوط، درخواستوں، کتابوں، مسودات اور اہم دستاویزات کی ٹائپنگ درستگی اور مناسب ترتیب کے ساتھ کی جاتی ہے۔\n\nدستیاب زبانیں: گجراتی، ہندی، انگریزی، عربی اور اردو۔']],
+ ['svc_2','design','🎨',20,['ડિઝાઇન','Design','ڈیزائن'],
+  ['વ્યક્તિગત અને વ્યવસાયિક જરૂરિયાતો માટે આકર્ષક ગ્રાફિક ડિઝાઇન.','Creative graphic designs for personal and business needs.','ذاتی اور کاروباری ضروریات کے لیے تخلیقی گرافک ڈیزائننگ۔'],
+  ['તમારા વિચારોને આકર્ષક અને પ્રોફેશનલ ડિઝાઇન દ્વારા સુંદર રીતે રજૂ કરીએ છીએ. વિઝિટિંગ કાર્ડ, પોસ્ટર, બેનર, આમંત્રણ કાર્ડ અને પ્રચાર સામગ્રી માટે સર્જનાત્મક ડિઝાઇન સેવા ઉપલબ્ધ છે.','We create attractive and professional graphic designs to present your ideas effectively. Whether you need visiting cards, posters, banners, invitations or promotional materials, we aim to give every design a clean and creative appearance.','ہم آپ کے خیالات کو خوب صورت اور پیشہ ورانہ گرافک ڈیزائن کی شکل دیتے ہیں۔ وزٹنگ کارڈ، پوسٹر، بینر، دعوت نامے اور تشہیری مواد کے لیے تخلیقی ڈیزائننگ کی سہولت دستیاب ہے۔']],
+ ['svc_3','design','📄',30,['DTP','DTP','ڈی ٹی پی'],
+  ['દસ્તાવેજોનું પ્રોફેશનલ ફોર્મેટિંગ, પેજ લેઆઉટ અને બુક સેટિંગ.','Professional document formatting, page layout and book setting.','دستاویزات کی پیشہ ورانہ فارمیٹنگ، پیج لے آؤٹ اور کتابوں کی ترتیب۔'],
+  ['પુસ્તકો, શૈક્ષણિક સામગ્રી અને દસ્તાવેજો માટે પ્રોફેશનલ DTP સેવા ઉપલબ્ધ છે. વાંચવામાં સરળતા, યોગ્ય ગોઠવણી અને સુંદર રજૂઆતને ધ્યાનમાં રાખીને પેજ કમ્પોઝિંગ, ટેક્સ્ટ ફોર્મેટિંગ, પેજ લેઆઉટ અને બુક સેટિંગ કરવામાં આવે છે.','Professional DTP services for books, educational materials and documents. We provide page composition, text formatting, page layout and book setting with special attention to readability, alignment and professional presentation.','کتابوں، تعلیمی مواد اور دستاویزات کے لیے پیشہ ورانہ ڈی ٹی پی خدمات دستیاب ہیں۔ عبارت کی خواندگی، درست ترتیب اور معیاری پیشکش کو مدنظر رکھتے ہوئے پیج کمپوزنگ، ٹیکسٹ فارمیٹنگ، پیج لے آؤٹ اور کتابوں کی ترتیب کی جاتی ہے۔']],
+ ['svc_4','digital','💻',40,['ડિજિટલ સેવાઓ','Digital Services','ڈیجیٹل خدمات'],
+  ['કમ્પ્યુટર આધારિત અને ઓનલાઇન ડિજિટલ સેવાઓ.','Convenient computer-based and online digital assistance.','کمپیوٹر اور آن لائن سہولیات سے متعلق مختلف ڈیجیٹل خدمات۔'],
+  ['રોજિંદી ડિજિટલ જરૂરિયાતો માટે ઉપયોગી કમ્પ્યુટર આધારિત અને ઓનલાઇન સેવાઓમાં સહાય પૂરી પાડવામાં આવે છે. તમારી જરૂરિયાત જણાવો અને સંબંધિત સેવા ઉપલબ્ધ છે કે નહીં તેની માહિતી મેળવો.','We provide practical computer-based and online assistance for everyday digital requirements. Contact us with your specific work details to know whether the required service is available.','روزمرہ کی ڈیجیٹل ضروریات کے لیے مفید کمپیوٹر اور آن لائن خدمات میں معاونت فراہم کی جاتی ہے۔ اپنے کام کی تفصیل بتائیں اور مطلوبہ خدمت کی دستیابی معلوم کریں۔']],
+ ['svc_5','calli','🕌',50,['અરબી કેલિગ્રાફી','Arabic Calligraphy','عربی خطاطی'],
+  ['સુંદર અરબી સુલેખન અને વ્યક્તિગત નામોની ડિઝાઇન.','Elegant Arabic calligraphy and customised name designs.','خوب صورت عربی خطاطی اور ذاتی ناموں کے خصوصی ڈیزائن۔'],
+  ['અરબી કેલિગ્રાફીની કલાત્મક સુંદરતાનો અનુભવ કરો. વ્યક્તિગત ભેટ, ડેકોરેટિવ ફ્રેમ અને ખાસ સર્જનાત્મક પ્રોજેક્ટ્સ માટે સુંદર અરબી સુલેખન તથા નામોની કસ્ટમ ડિઝાઇન તૈયાર કરવામાં આવે છે.','Discover the artistic beauty of Arabic calligraphy. We create elegant Arabic lettering and customised name designs suitable for personal gifts, decorative frames and special creative projects.','عربی خطاطی کے فن اور حسن کو خوب صورت انداز میں پیش کریں۔ ذاتی تحائف، آرائشی فریم اور خصوصی تخلیقی منصوبوں کے لیے دلکش عربی خطاطی اور حسبِ ضرورت ناموں کے ڈیزائن تیار کیے جاتے ہیں۔']],
+ ['svc_6','digital','📑',60,['PDF કન્વર્ઝન','PDF Conversion','پی ڈی ایف کنورژن'],
+  ['PDF બનાવવી, કન્વર્ઝન અને દસ્તાવેજોની પ્રક્રિયા.','PDF creation, conversion and document processing.','پی ڈی ایف بنانا، فارمیٹ تبدیل کرنا اور دستاویزات کی پروسیسنگ۔'],
+  ['PDF બનાવવી, સપોર્ટેડ ફોર્મેટમાં ફાઇલ કન્વર્ઝન અને દસ્તાવેજોની પ્રક્રિયા જેવી PDF સંબંધિત સુવિધાઓ ઉપલબ્ધ છે. તમારી ફાઇલની જરૂરિયાત જણાવો અને સહાય મેળવો.','We provide convenient PDF-related services, including PDF creation, conversion between supported formats and document processing. Contact us with your file requirements for assistance.','پی ڈی ایف بنانا، معاون فارمیٹس میں فائل کی تبدیلی اور دستاویزات کی پروسیسنگ جیسی سہولیات دستیاب ہیں۔ اپنی فائل کی ضرورت بتائیں اور معاونت حاصل کریں۔']],
+ ['svc_7','printing','📱',70,['મોબાઇલ પ્રિન્ટ','Mobile Print','موبائل پرنٹ'],
+  ['તમારા મોબાઇલ ફોનમાંથી સરળતાથી પ્રિન્ટ મેળવવાની સુવિધા.','Convenient printing directly from your mobile phone.','موبائل فون سے آسانی کے ساتھ پرنٹ حاصل کرنے کی سہولت۔'],
+  ['તમારા દસ્તાવેજો સરળતાથી અને સારી ગુણવત્તા સાથે પ્રિન્ટ કરાવો. તમારા મોબાઇલ ફોનમાંથી ફાઇલ મોકલો અને વ્યાજબી ભાવે સ્પષ્ટ પ્રિન્ટ મેળવો.','Get your documents printed conveniently and professionally. Send your file from your mobile phone and get clear, quality prints at reasonable prices.','اپنی دستاویزات آسانی اور معیاری انداز میں پرنٹ کروائیں۔ اپنے موبائل فون سے فائل بھیجیں اور مناسب قیمت پر صاف پرنٹ حاصل کریں۔']],
+ ['svc_8','printing','🖨️',80,['ઝેરોક્ષ (B&W / કલર)','Xerox (B&W / Color)','زیراکس (بلیک اینڈ وائٹ / کلر)'],
+  ['વ્યાજબી ભાવે સ્પષ્ટ બ્લેક એન્ડ વ્હાઇટ તથા કલર ઝેરોક્ષ.','Clear black & white and colour photocopying at reasonable prices.','مناسب قیمت پر صاف اور معیاری بلیک اینڈ وائٹ اور کلر زیراکس۔'],
+  ['તમારા દસ્તાવેજોની સ્પષ્ટ અને સારી ગુણવત્તાવાળી ઝેરોક્ષ મેળવો. બ્લેક એન્ડ વ્હાઇટ તથા કલર ઝેરોક્ષની સુવિધા વ્યાજબી ભાવે ઉપલબ્ધ છે.','Get clear, good-quality photocopies of your documents. Black & white and colour photocopying is available at reasonable prices.','اپنی دستاویزات کی صاف اور معیاری زیراکس حاصل کریں۔ بلیک اینڈ وائٹ اور کلر زیراکس کی سہولت مناسب قیمت پر دستیاب ہے۔']],
+ ['svc_9','printing','📷',85,['પાસપોર્ટ સાઇઝ ફોટો','Passport Size Photo','پاسپورٹ سائز فوٹو'],
+  ['પાસપોર્ટ સાઇઝ ફોટોની સેવા ઉપલબ્ધ છે.','Passport size photo service is available.','پاسپورٹ سائز فوٹو کی سہولت دستیاب ہے۔'],
+  ['પાસપોર્ટ સાઇઝ ફોટોની સેવા ઉપલબ્ધ છે. વધુ માહિતી માટે સંપર્ક કરો.','Passport size photo service is available. Contact us for more details.','پاسپورٹ سائز فوٹو کی سہولت دستیاب ہے۔ مزید معلومات کے لیے رابطہ کریں۔']],
+ ['svc_10','printing','🛡️',90,['લેમિનેશન','Lamination','لیمینیشن'],
+  ['લેમિનેશન સેવા ટૂંક સમયમાં શરૂ થશે.','Lamination service is coming soon.','لیمینیشن کی سہولت جلد دستیاب ہوگی۔'],['લેમિનેશન સેવા ટૂંક સમયમાં શરૂ થશે.','Lamination service is coming soon.','لیمینیشن کی سہولت جلد دستیاب ہوگی۔']]
+];
+async function seedContent(){
+  if(!confirm('Content daalna hai? Ye 10 services ke naam/description/details badal dega.'))return;
+  try{
+    const cats={cat_typing:['ટાઇપિંગ અને દસ્તાવેજીકરણ','Typing & Documentation','ٹائپنگ اور دستاویزات'],cat_design:['ગ્રાફિક ડિઝાઇન અને DTP','Graphic Design & DTP','گرافک ڈیزائن اور ڈی ٹی پی'],cat_printing:['પ્રિન્ટિંગ અને ઝેરોક્ષ','Printing & Xerox','پرنٹنگ اور زیراکس'],cat_calli:['અરબી કેલિગ્રાફી','Arabic Calligraphy','عربی خطاطی'],cat_digital:['ડિજિટલ સેવાઓ','Digital Services','ڈیجیٹل خدمات']};
+    const co={cat_typing:10,cat_design:20,cat_printing:30,cat_calli:40,cat_digital:50};
+    for(const id in cats)await setDoc(doc(db,'categories',id),{name:{gu:cats[id][0],en:cats[id][1],ur:cats[id][2]},order:co[id]},{merge:true});
+    for(const [id,cat,icon,order,n,d,x] of CONTENT){
+      const o3=v=>({gu:v[0],en:v[1],ur:v[2]});
+      const data={cat:'cat_'+cat,icon,order,name:o3(n),desc:o3(d),detail:o3(x),visible:true};
+      if(id==='svc_10'){data.available=false;data.soon=true}else{data.available=true;data.soon=false}
+      await setDoc(doc(db,'services',id),data,{merge:true});
+    }
+    await setDoc(doc(db,'settings','site'),{heroTitle:{gu:'તમારી ડિજિટલ અને સર્જનાત્મક જરૂરિયાતો માટે વિશ્વસનીય સાથી.',en:'Your Trusted Digital & Creative Service Partner.',ur:'آپ کی ڈیجیٹل اور تخلیقی ضروریات کا قابلِ اعتماد ساتھی۔'},heroSub:{gu:'ટાઇપિંગ, ગ્રાફિક ડિઝાઇન, DTP, પ્રિન્ટિંગ અને ડિજિટલ સેવાઓ – હવે ભરૂચમાં એક જ સ્થળે.',en:'Professional typing, graphic design, DTP, printing and digital solutions – all in one place in Bharuch.',ur:'ٹائپنگ، گرافک ڈیزائننگ، ڈی ٹی پی، پرنٹنگ اور ڈیجیٹل خدمات – اب بھروچ میں ایک ہی جگہ۔'},tagline:{gu:'તમારી દરેક જરૂરિયાત, એક જ સ્થળે!',en:'Everything You Need, All in One Place!',ur:'آپ کی ہر ضرورت، ایک ہی جگہ!'}},{merge:true});
+    toast('Content daal diya ✅');
+  }catch(e){fail(e)}
+}
+
 // ---- Enquiries
-let eFilter='all';
+let eFilter='all',eSvc='all';
 async function enq(){
   busy();
   try{
     const r=await getDocs(query(collection(db,'enquiries'),orderBy('createdAt','desc'),limit(60)));
     const all=r.docs.map(d=>({id:d.id,...d.data()}));
-    const list=all.filter(x=>eFilter==='all'||x.status===eFilter);
-    view(`<div class="box"><h2>Enquiries</h2><label>Filter</label><select id="ef"><option value="all">All</option>${STAT.map(s=>`<option value="${s}" ${eFilter===s?'selected':''}>${STATL[s]}</option>`).join('')}</select><p class="hint">Latest 60 dikh rahi hain.</p></div>`+
+    const svs=[...new Set(all.map(x=>x.service).filter(Boolean))];
+    const list=all.filter(x=>(eFilter==='all'||x.status===eFilter)&&(eSvc==='all'||x.service===eSvc));
+    view(`<div class="box"><h2>Enquiries</h2><label>Filter</label><select id="ef"><option value="all">All</option>${STAT.map(s=>`<option value="${s}" ${eFilter===s?'selected':''}>${STATL[s]}</option>`).join('')}</select><label>Service</label><select id="es"><option value="all">All</option>${svs.map(s=>`<option value="${esc(s)}" ${eSvc===s?'selected':''}>${esc(s)}</option>`).join('')}</select><p class="hint">Latest 60 dikh rahi hain.</p></div>`+
     (list.length?list.map(x=>`<div class="box" data-id="${x.id}"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${esc(x.name)}</b><span class="pill ${esc(x.status)}">${STATL[x.status]||esc(x.status)}</span></div>
       <small style="color:var(--muted)">${x.createdAt?x.createdAt.toDate().toLocaleString():''} · ${esc(x.service||'-')} · ${esc(x.phone)}</small>
       <p style="margin:8px 0;white-space:pre-wrap">${esc(x.message)}</p>
       <div class="acts"><select data-st style="width:auto">${STAT.map(s=>`<option value="${s}" ${x.status===s?'selected':''}>${STATL[s]}</option>`).join('')}</select>
       <a class="btn s" target="_blank" rel="noopener" href="${waUrl(x.phone,'Hello '+x.name+', AtoZ Digital Studio se...')}">WhatsApp</a>
       <a class="btn p" href="tel:${esc(x.phone)}">Call</a><button class="btn d" data-del>Delete</button></div></div>`).join(''):'<div class="box">Koi enquiry nahi.</div>'));
-    $('ef').onchange=e=>{eFilter=e.target.value;enq()};
+    $('ef').onchange=e=>{eFilter=e.target.value;enq()};$('es').onchange=e=>{eSvc=e.target.value;enq()};
     $('view').onchange=async e=>{const b=e.target.closest('[data-id]');if(!b||!e.target.matches('[data-st]'))return;try{await updateDoc(doc(db,'enquiries',b.dataset.id),{status:e.target.value});toast('Status badal gaya ✅');enq()}catch(x){toast('Save nahi hua')}};
     $('view').onclick=async e=>{if(!e.target.matches('[data-del]'))return;const b=e.target.closest('[data-id]');if(!confirm('Delete karna hai?'))return;try{await deleteDoc(doc(db,'enquiries',b.dataset.id));toast('Delete ho gaya');enq()}catch(x){toast('Delete nahi hua')}};
   }catch(e){fail(e)}
@@ -190,12 +241,12 @@ async function svc(){
     view(`<div class="box"><h2>Categories</h2>${cats.map(x=>`<div class="item"><div class="i"><b>${esc(nm(x.name))}</b><small>Order ${x.order??0}</small></div><div class="acts"><button class="btn n" data-ec="${x.id}">Edit</button><button class="btn d" data-dc="${x.id}">Delete</button></div></div>`).join('')||'<p class="hint">Koi category nahi.</p>'}
     <h3 id="cf-t">Nayi category</h3><input type="hidden" id="cId">${tri('cn','Name',{})}<label>Order (chhota number pehle)</label><input id="cOrd" type="number" value="${(cats.length+1)*10}">
     <p style="margin-top:10px"><button class="btn s" id="cSave">Save category</button> <button class="btn n" id="cNew">Clear</button></p></div>
-    <div class="box"><h2>Services</h2>${svcs.map(x=>`<div class="item"><div style="font-size:1.6rem">${esc(x.icon||'🛠️')}</div><div class="i"><b>${esc(nm(x.name))}</b><small>${esc(nm(cats.find(c=>c.id===x.cat)?.name)||'No category')} · ${x.available===false?'Unavailable':'Available'} · ${x.visible===false?'Hidden':'Visible'}</small></div><div class="acts"><button class="btn n" data-es="${x.id}">Edit</button><button class="btn d" data-ds="${x.id}">Delete</button></div></div>`).join('')||'<p class="hint">Koi service nahi. Dashboard se Starter data daalo.</p>'}
+    <div class="box"><h2>Services</h2>${svcs.map(x=>`<div class="item"><div style="font-size:1.6rem">${esc(x.icon||'🛠️')}</div><div class="i"><b>${esc(nm(x.name))}</b><small>${esc(nm(cats.find(c=>c.id===x.cat)?.name)||'No category')} · ${x.soon?'Coming Soon':(x.available===false?'Unavailable':'Available')} · ${x.visible===false?'Hidden':'Visible'}</small></div><div class="acts"><button class="btn n" data-es="${x.id}">Edit</button><button class="btn d" data-ds="${x.id}">Delete</button></div></div>`).join('')||'<p class="hint">Koi service nahi. Dashboard se Starter data daalo.</p>'}
     <h3>Service add / edit</h3><input type="hidden" id="sId">
     <label>Category</label><select id="sCat"><option value="">— none —</option>${cats.map(c=>`<option value="${c.id}">${esc(nm(c.name))}</option>`).join('')}</select>
-    ${tri('sn','Service name',{})}${tri('sd','Description (optional)',{},true)}
+    ${tri('sn','Service name',{})}${tri('sd','Short description (card par)',{},true)}${tri('sx','Full details (View Details me)',{},true)}
     <div class="g2"><div><label>Icon (emoji)</label><input id="sIcon" value="🛠️" maxlength="4"></div><div><label>Order</label><input id="sOrd" type="number" value="${(svcs.length+1)*10}"></div></div>
-    <div class="days" style="margin-top:10px"><label><input type="checkbox" id="sAv" checked> Available</label><label><input type="checkbox" id="sVis" checked> Website par dikhao</label></div>
+    <label>Status</label><select id="sSt"><option value="available">Available</option><option value="soon">Coming Soon</option><option value="unavailable">Unavailable</option></select><div class="days" style="margin-top:10px"><label><input type="checkbox" id="sVis" checked> Website par dikhao</label></div>
     <p style="margin-top:10px"><button class="btn s" id="sSave">Save service</button> <button class="btn n" id="sNew">Clear</button></p></div>`);
   }catch(e){fail(e)}
 }
@@ -206,8 +257,8 @@ document.addEventListener('click',async e=>{
     else if(t.id==='cNew'||t.id==='sNew')svc();
     else if(tid('ec')){const c=cats.find(x=>x.id===tid('ec'));$('cId').value=c.id;['gu','en','ur'].forEach(k=>$('cn_'+k).value=c.name?.[k]||'');$('cOrd').value=c.order??0;$('cf-t').scrollIntoView({behavior:'smooth'})}
     else if(tid('dc')){if(confirm('Category delete? (Services nahi hatengi)')){await deleteDoc(doc(db,'categories',tid('dc')));svc()}}
-    else if(t.id==='sSave'){const o=getTri('sn');if(!(o.gu||o.en||o.ur))return toast('Service ka naam likho');const d={cat:$('sCat').value,name:o,desc:getTri('sd'),icon:$('sIcon').value.trim()||'🛠️',order:+$('sOrd').value||0,available:$('sAv').checked,visible:$('sVis').checked};const id=$('sId').value;id?await setDoc(doc(db,'services',id),d):await addDoc(collection(db,'services'),d);toast('Save ✅');svc()}
-    else if(tid('es')){const s=svcs.find(x=>x.id===tid('es'));$('sId').value=s.id;$('sCat').value=s.cat||'';['gu','en','ur'].forEach(k=>{$('sn_'+k).value=s.name?.[k]||'';$('sd_'+k).value=s.desc?.[k]||''});$('sIcon').value=s.icon||'🛠️';$('sOrd').value=s.order??0;$('sAv').checked=s.available!==false;$('sVis').checked=s.visible!==false;$('sn_gu').scrollIntoView({behavior:'smooth'})}
+    else if(t.id==='sSave'){const o=getTri('sn');if(!(o.gu||o.en||o.ur))return toast('Service ka naam likho');const d={cat:$('sCat').value,name:o,desc:getTri('sd'),icon:$('sIcon').value.trim()||'🛠️',order:+$('sOrd').value||0,available:$('sSt').value==='available',soon:$('sSt').value==='soon',detail:getTri('sx'),visible:$('sVis').checked};const id=$('sId').value;id?await setDoc(doc(db,'services',id),d):await addDoc(collection(db,'services'),d);toast('Save ✅');svc()}
+    else if(tid('es')){const s=svcs.find(x=>x.id===tid('es'));$('sId').value=s.id;$('sCat').value=s.cat||'';['gu','en','ur'].forEach(k=>{$('sn_'+k).value=s.name?.[k]||'';$('sd_'+k).value=s.desc?.[k]||'';$('sx_'+k).value=s.detail?.[k]||''});$('sIcon').value=s.icon||'🛠️';$('sOrd').value=s.order??0;$('sSt').value=s.soon?'soon':(s.available===false?'unavailable':'available');$('sVis').checked=s.visible!==false;$('sn_gu').scrollIntoView({behavior:'smooth'})}
     else if(tid('ds')){if(confirm('Service delete karni hai?')){await deleteDoc(doc(db,'services',tid('ds')));svc()}}
     else if(t.id==='pSave'){const o=getTri('pn');if(!(o.gu||o.en||o.ur))return toast('Naam likho');const d={name:o,detail:getTri('pd'),price:$('pPr').value.trim(),order:+$('pOrd').value||0};const id=$('pId').value;id?await setDoc(doc(db,'prices',id),d):await addDoc(collection(db,'prices'),d);toast('Save ✅');price()}
     else if(t.id==='pNew')price();
