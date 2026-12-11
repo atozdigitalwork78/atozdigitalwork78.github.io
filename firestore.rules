@@ -1,0 +1,209 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null && request.auth.uid == 'qYD3hjW6NgcKJnsOeWC0iNrlZ9P2';
+    }
+
+    // Staff (dukaan ka dusra login): sirf print jobs sambhal sakta hai. UID Authentication > Users se copy karke likho.
+    function isStaff() {
+      return request.auth != null && request.auth.uid == 'PASTE_STAFF_UID_HERE';
+    }
+
+    function isShop() { return isAdmin() || isStaff(); }
+
+    // Print rates (admin ne settings/print me rakhe hain)
+    function PR() { return get(/databases/$(database)/documents/settings/print).data; }
+    // Duplex: 1-50 page => dup50, 51-100 => dup100, 101+ => dupPlus (slab total pages = pages x copies)
+    function dupRate(tp) {
+      return tp <= 50 ? PR().get('dup50', PR().get('bwDup', 5))
+        : (tp <= 100 ? PR().get('dup100', PR().get('dup50', PR().get('bwDup', 4)))
+        : PR().get('dupPlus', PR().get('dup100', PR().get('dup50', PR().get('bwDup', 3.5)))));
+    }
+    // Duplex me jodi (2 page = 1 sheet) slab rate par, bacha hua 1 page B&W ek-side rate par.
+    function amountOf(m, p, c) {
+      return m == 'bw1' ? c * (p * PR().bw1)
+        : (m == 'colour' ? c * (p * PR().colour)
+        : (m == 'glossy' ? c * (p * PR().glossy)
+        : c * (((p - p % 2) / 2) * dupRate(p * c) + (p % 2) * PR().bw1)));
+    }
+
+    // ---- Public website: sab padh sakte hain, sirf admin likh sakta hai
+    match /settings/{id}   { allow read: if id in ['site','print'] || isAdmin(); allow write: if isAdmin(); }
+    match /categories/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /services/{id}   { allow read: if true; allow write: if isAdmin(); }
+    match /prices/{id}     { allow read: if true; allow write: if isAdmin(); }
+    match /portfolio/{id}  { allow read: if true; allow write: if isAdmin(); }
+
+    // ---- Enquiries: customer sirf bhej sakta hai
+    match /enquiries/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['name','phone','service','message','status','createdAt','lang','fileCount'])
+        && request.resource.data.keys().hasAll(['name','phone','service','message','status','createdAt','lang'])
+        && request.resource.data['name'] is string
+        && request.resource.data['name'].size() > 0 && request.resource.data['name'].size() <= 80
+        && request.resource.data['phone'] is string
+        && request.resource.data['phone'].size() >= 8 && request.resource.data['phone'].size() <= 20
+        && request.resource.data['service'] is string && request.resource.data['service'].size() <= 120
+        && request.resource.data['message'] is string
+        && request.resource.data['message'].size() > 0 && request.resource.data['message'].size() <= 1500
+        && request.resource.data['status'] == 'pending'
+        && request.resource.data['createdAt'] == request.time
+        && request.resource.data['lang'] in ['gu','en','ur']
+        && (!('fileCount' in request.resource.data) || (request.resource.data['fileCount'] is int
+            && request.resource.data['fileCount'] >= 0 && request.resource.data['fileCount'] <= 2));
+      allow read, update, delete: if isAdmin();
+    }
+
+    // ---- Customer files: pehle attMeta, phir attData. Sirf admin padh/delete sakta hai.
+    // File sirf tab ban sakti hai jab uski enquiry abhi (10 min ke andar) bani ho.
+    match /attMeta/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['enquiryId','name','type','size','createdAt','downloaded'])
+        && request.resource.data.keys().hasAll(['enquiryId','name','type','size','createdAt','downloaded'])
+        && request.resource.data['enquiryId'] is string
+        && (id == request.resource.data['enquiryId'] + '_0' || id == request.resource.data['enquiryId'] + '_1')
+        && request.resource.data['name'] is string
+        && request.resource.data['name'].size() > 0 && request.resource.data['name'].size() <= 100
+        && request.resource.data['type'] in ['application/pdf','image/jpeg']
+        && request.resource.data['size'] is number
+        && request.resource.data['size'] > 0 && request.resource.data['size'] <= 700000
+        && request.resource.data['createdAt'] == request.time
+        && request.resource.data['downloaded'] == false
+        && exists(/databases/$(database)/documents/enquiries/$(request.resource.data['enquiryId']))
+        && get(/databases/$(database)/documents/enquiries/$(request.resource.data['enquiryId'])).data.get('fileCount', 0) >= 1
+        && get(/databases/$(database)/documents/enquiries/$(request.resource.data['enquiryId'])).data['createdAt'] > request.time - duration.value(10, 'm');
+      allow read, update, delete: if isAdmin();
+    }
+    match /attData/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['enquiryId','data'])
+        && request.resource.data['data'] is string
+        && request.resource.data['data'].size() > 0 && request.resource.data['data'].size() <= 950000
+        && exists(/databases/$(database)/documents/attMeta/$(id))
+        && get(/databases/$(database)/documents/attMeta/$(id)).data['enquiryId'] == request.resource.data['enquiryId'];
+      allow read, update, delete: if isAdmin();
+    }
+
+    // ---- Reviews: customer bhej sakta hai (pending), public sirf approved dekhta hai
+    match /reviews/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['name','rating','text','lang','status','createdAt'])
+        && request.resource.data.keys().hasAll(['name','rating','text','lang','status','createdAt'])
+        && request.resource.data['name'] is string
+        && request.resource.data['name'].size() >= 2 && request.resource.data['name'].size() <= 60
+        && request.resource.data['rating'] is int
+        && request.resource.data['rating'] >= 1 && request.resource.data['rating'] <= 5
+        && request.resource.data['text'] is string
+        && request.resource.data['text'].size() >= 5 && request.resource.data['text'].size() <= 500
+        && !request.resource.data['text'].matches('(?is).*(http|www\\.).*')
+        && request.resource.data['lang'] in ['gu','en','ur']
+        && request.resource.data['status'] == 'pending'
+        && request.resource.data['createdAt'] == request.time;
+      allow read: if resource.data.status == 'approved' || isAdmin();
+      allow update, delete: if isAdmin();
+    }
+
+    // ---- Online print: customer job bana sakta hai, sirf admin dekh sakta hai
+    // Amount rules me dobara check hota hai (rates ke hisaab se), taaki koi kam amount na bhej sake.
+    match /printJobs/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['name','phone','mode','copies','pages','sheets','amount','fileName','fileType','fileSize','chunks','status','createdAt','lang'])
+        && request.resource.data.keys().hasAll(['name','phone','mode','copies','pages','sheets','amount','fileName','fileType','fileSize','chunks','status','createdAt','lang'])
+        && get(/databases/$(database)/documents/settings/print).data.get('enabled', true) == true
+        && request.resource.data['name'] is string
+        && request.resource.data['name'].size() >= 2 && request.resource.data['name'].size() <= 80
+        && request.resource.data['phone'] is string
+        && request.resource.data['phone'].size() >= 10 && request.resource.data['phone'].size() <= 15
+        && request.resource.data['mode'] in ['bw1','bwdup','colour','glossy']
+        && request.resource.data['copies'] is int
+        && request.resource.data['copies'] >= 1 && request.resource.data['copies'] <= 50
+        && request.resource.data['pages'] is int
+        && request.resource.data['pages'] >= 1 && request.resource.data['pages'] <= 100
+        && request.resource.data['sheets'] is int
+        && (request.resource.data['mode'] == 'bwdup'
+            ? (request.resource.data['sheets'] * 2 >= request.resource.data['pages'] && request.resource.data['sheets'] * 2 <= request.resource.data['pages'] + 1)
+            : request.resource.data['sheets'] == request.resource.data['pages'])
+        && request.resource.data['amount'] == amountOf(request.resource.data['mode'], request.resource.data['pages'], request.resource.data['copies'])
+        && request.resource.data['fileName'] is string && request.resource.data['fileName'].size() <= 100
+        && request.resource.data['fileType'] in ['application/pdf','image/jpeg']
+        && request.resource.data['fileSize'] is number
+        && request.resource.data['fileSize'] > 0 && request.resource.data['fileSize'] <= 5400000
+        && request.resource.data['chunks'] is int
+        && request.resource.data['chunks'] >= 1 && request.resource.data['chunks'] <= 12
+        && request.resource.data['status'] == 'awaiting'
+        && request.resource.data['createdAt'] == request.time
+        && request.resource.data['lang'] in ['gu','en','ur'];
+      // Customer sirf "maine pay kiya" (claimed + last 4 digit) bhej sakta hai, wo bhi ek hi baar
+      allow update: if (resource.data.status == 'awaiting'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','utr4','claimedAt'])
+          && request.resource.data['status'] == 'claimed'
+          && request.resource.data['utr4'] is string
+          && request.resource.data['utr4'].matches('[0-9]{4}')
+          && request.resource.data['claimedAt'] == request.time)
+        || isAdmin() || isStaff();
+      allow read, delete: if isAdmin() || isStaff();
+    }
+    match /printFiles/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['jobId','i','data'])
+        && request.resource.data['jobId'] is string
+        && id.split('_')[0] == request.resource.data['jobId']
+        && request.resource.data['i'] is int
+        && request.resource.data['i'] >= 0 && request.resource.data['i'] < 12
+        && request.resource.data['data'] is string
+        && request.resource.data['data'].size() > 0 && request.resource.data['data'].size() <= 720000
+        && exists(/databases/$(database)/documents/printJobs/$(request.resource.data['jobId']))
+        && get(/databases/$(database)/documents/printJobs/$(request.resource.data['jobId'])).data['chunks'] > request.resource.data['i']
+        && get(/databases/$(database)/documents/printJobs/$(request.resource.data['jobId'])).data['createdAt'] > request.time - duration.value(15, 'm');
+      allow read, delete: if isAdmin() || isStaff();
+      allow update: if isAdmin();
+    }
+
+    // ---- Billing (pos.html): malik + staff. Bill kabhi delete nahi hota, sirf cancel (sirf malik).
+    match /posInvoices/{id} {
+      allow read: if isShop();
+      allow create: if isShop()
+        && request.resource.data.keys().hasAll(['invNo','customer','payMode','items','subtotal','discount','total','paid','due','status','dateISO','time','createdAt'])
+        && request.resource.data['total'] is number && request.resource.data['total'] >= 0
+        && request.resource.data['paid'] is number && request.resource.data['paid'] >= 0
+        && request.resource.data['paid'] <= request.resource.data['total'] + 0.01
+        && request.resource.data['status'] in ['paid','partial','due']
+        && request.resource.data['dateISO'] is string && request.resource.data['dateISO'].size() == 10
+        && request.resource.data['items'] is list && request.resource.data['items'].size() <= 60
+        && request.resource.data['createdAt'] == request.time;
+      allow update: if isShop()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paid','due','status','refunded','refunds','cancelReason','cancelledBy'])
+        && request.resource.data['status'] in ['paid','partial','due','cancelled']
+        && (request.resource.data['status'] != 'cancelled' || isAdmin());
+      allow delete: if false;
+    }
+    // Paise ka khata (ledger): jama (+), refund (-). Likhne ke baad badla nahi ja sakta.
+    match /posPayments/{id} {
+      allow read: if isShop();
+      allow create: if isShop()
+        && request.resource.data['amount'] is number
+        && request.resource.data['kind'] in ['sale','udhar','refund','extra']
+        && request.resource.data['dateISO'] is string && request.resource.data['dateISO'].size() == 10
+        && request.resource.data['createdAt'] == request.time
+        && (request.resource.data['kind'] == 'refund' ? request.resource.data['amount'] < 0 : request.resource.data['amount'] > 0)
+        && (request.resource.data['kind'] != 'refund' || (request.resource.data['reason'] is string && request.resource.data['reason'].size() > 0 && request.resource.data['note'] is string && request.resource.data['note'].size() >= 3));
+      allow update, delete: if false;
+    }
+    match /posExpenses/{id} {
+      allow read: if isShop();
+      allow create: if isShop()
+        && request.resource.data['amount'] is number && request.resource.data['amount'] > 0
+        && request.resource.data['kind'] in ['shop','self']
+        && (request.resource.data['kind'] == 'shop' || isAdmin())
+        && request.resource.data['dateISO'] is string && request.resource.data['dateISO'].size() == 10
+        && request.resource.data['createdAt'] == request.time;
+      allow delete: if isAdmin();
+      allow update: if false;
+    }
+    match /posCounters/{id} {
+      allow read: if isShop();
+      allow create: if isShop() && request.resource.data.keys().hasOnly(['n']) && request.resource.data['n'] == 1;
+      allow update: if isShop() && request.resource.data.keys().hasOnly(['n']) && request.resource.data['n'] == resource.data['n'] + 1;
+    }
+    match /posConfig/{id} { allow read: if isShop(); allow write: if isAdmin(); }
+    match /posDaily/{id}  { allow read, write: if isAdmin(); }
+
+    match /{document=**} { allow read, write: if false; }
+  }
+}
