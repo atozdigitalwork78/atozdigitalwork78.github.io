@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0f172a">
+<title>AtoZ App Install Check</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<style>
+*{box-sizing:border-box}body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:#f1f5f9;color:#0f172a;margin:0;padding:14px;line-height:1.5}
+.box{max-width:640px;margin:0 auto}h1{font-size:1.25rem;margin:6px 0 2px}.sub{color:#64748b;font-size:.85rem;margin-bottom:12px}
+.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 2px 10px rgba(15,23,42,.08)}
+.row{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid #e2e8f0;font-size:.88rem}.row:last-child{border:0}
+.ic{width:22px;flex-shrink:0;font-size:1.05rem}.t{font-weight:700}.d{color:#475569;font-size:.8rem;word-break:break-word}
+.verdict{font-weight:700;font-size:1rem}.ok{color:#047857}.bad{color:#b91c1c}.warn{color:#b45309}
+button{width:100%;border:0;border-radius:12px;padding:14px;font-size:1rem;font-weight:800;color:#fff;background:#16a34a;margin-top:10px;display:none}
+a{color:#2563eb}
+</style>
+</head>
+<body><div class="box">
+<h1>📲 AtoZ Billing — Install Check</h1><p class="sub">Ye page batayega ki install kyun nahi ho rahi. Neeche ka result screenshot bhej sakte ho.</p>
+<div class="card"><div id="verdict" class="verdict">Jaanch chal rahi hai…</div><button id="installBtn">📲 AtoZ Billing app install karo</button></div>
+<div class="card" id="list"></div>
+<p class="sub">Billing kholne ke liye: <a href="/pos.html">pos.html</a></p>
+</div>
+<script>
+const list=document.getElementById('list'),verdict=document.getElementById('verdict'),btn=document.getElementById('installBtn');
+const rows=[];let deferred=null;
+function add(state,title,detail){rows.push({state,title,detail});list.innerHTML=rows.map(r=>'<div class="row"><div class="ic">'+(r.state==='ok'?'✅':r.state==='bad'?'❌':'⚠️')+'</div><div><div class="t">'+r.title+'</div><div class="d">'+(r.detail||'')+'</div></div></div>').join('')}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e});
+window.addEventListener('appinstalled',()=>{verdict.className='verdict ok';verdict.textContent='✅ App install ho gayi! Home screen par dekho.'});
+btn.onclick=async()=>{if(!deferred)return;deferred.prompt();try{await deferred.userChoice}catch(e){}};
+const ctype=r=>(r.headers.get('content-type')||'').toLowerCase();
+(async()=>{
+  const ua=navigator.userAgent,isAndroid=/Android/i.test(ua);
+  add(location.protocol==='https:'||location.hostname==='localhost'?'ok':'bad','HTTPS (surakshit link)',location.origin);
+  if(!isAndroid&&navigator.maxTouchPoints>0)add('bad','"Desktop site" chalu hai','Chrome ⋮ menu me "Desktop site" ka tick hatao. Is mode me "Install app" nahi aata.');
+  else add('ok','Mobile mode',isAndroid?'Android Chrome':'Computer/anya browser');
+  const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+  if(standalone)add('warn','Abhi app ki tarah khuli hai','Matlab app pehle se install hai. Install button ki zarurat nahi.');
+  // pos.html + manifest link
+  let manHref=null;
+  try{const r=await fetch('/pos.html',{cache:'no-store'});if(!r.ok)add('bad','pos.html nahi mili','Status '+r.status+'. GitHub par pos.html upload karo.');else{const t=await r.text();const m=t.match(/<link[^>]*rel=["']manifest["'][^>]*href=["']([^"']+)["']/i);if(m){manHref=m[1];add('ok','pos.html me manifest link hai',manHref)}else add('bad','pos.html me manifest link nahi','Purani pos.html chal rahi hai. Nayi pos.html upload karo.')}}catch(e){add('bad','pos.html padh nahi paya',String(e))}
+  // manifest
+  let man=null;
+  try{const r=await fetch('/manifest.webmanifest',{cache:'no-store'});if(!r.ok)add('bad','manifest.webmanifest nahi mili','Status '+r.status+'. GitHub par file ka naam bilkul manifest.webmanifest hona chahiye (.txt ya (1) nahi).');
+    else{try{man=JSON.parse(await r.text());add('ok','manifest.webmanifest sahi hai','type: '+ctype(r)+' | start_url: '+man.start_url+' | display: '+man.display)}catch(e){add('bad','manifest.webmanifest ka text galat hai','JSON padh nahi paya. File dobara upload karo.')}}}catch(e){add('bad','manifest padh nahi paya',String(e))}
+  if(man){
+    const ic=(man.icons||[]);let has192=false,has512=false;
+    for(const i of ic){try{const r=await fetch(i.src,{cache:'no-store'});if(!r.ok){add('bad','Icon nahi mila: '+i.src,'Status '+r.status+'. Ye file GitHub par upload karo.');continue}const bm=await createImageBitmap(await r.blob());add('ok','Icon mil gaya: '+i.src,bm.width+'×'+bm.height+' ('+(i.purpose||'any')+')');if(bm.width>=192)has192=true;if(bm.width>=512)has512=true}catch(e){add('bad','Icon padh nahi paya: '+i.src,String(e))}}
+    if(!has192||!has512)add('bad','192 aur 512 size ke icon chahiye','icon-192.png aur icon-512.png dono upload hone chahiye.');
+  }
+  // sw
+  let swOk=false;
+  try{const r=await fetch('/sw.js',{cache:'no-store'});if(!r.ok)add('bad','sw.js nahi mili','Status '+r.status+'. GitHub par sw.js upload karo (naam bilkul sw.js).');else{const t=await r.text();if(/<html/i.test(t))add('bad','sw.js ki jagah web page aa raha hai','File upload nahi hui.');else{add('ok','sw.js mil gayi','type: '+ctype(r));swOk=true}}}catch(e){add('bad','sw.js padh nahi paya',String(e))}
+  if(swOk&&'serviceWorker' in navigator){
+    try{const reg=await navigator.serviceWorker.register('/sw.js',{scope:'/'});await Promise.race([navigator.serviceWorker.ready,new Promise((_,j)=>setTimeout(()=>j(new Error('der lag gayi')),6000))]);add('ok','Service worker chalu hai','scope: '+reg.scope)}catch(e){add('bad','Service worker chalu nahi hua',String(e&&e.message||e))}
+  }else if(!('serviceWorker' in navigator))add('bad','Is browser me service worker nahi','Chrome use karo.');
+  await new Promise(r=>setTimeout(r,2500));
+  const bad=rows.filter(r=>r.state==='bad');
+  if(deferred){verdict.className='verdict ok';verdict.textContent='✅ Sab theek hai. Install ho sakti hai — neeche ka button dabao.';btn.style.display='block'}
+  else if(bad.length){verdict.className='verdict bad';verdict.textContent='❌ '+bad.length+' cheez theek karni hai (neeche laal ❌ dekho).'}
+  else if(standalone){verdict.className='verdict warn';verdict.textContent='App pehle se install hai.'}
+  else{verdict.className='verdict warn';verdict.innerHTML='Files sahi hain, par Chrome ne abhi install option nahi diya.<br><span style="font-weight:400;font-size:.85rem">1) Chrome ⋮ menu me "Install app" dhundo.<br>2) Na mile to: purani AtoZ shortcut home screen se hatao → Chrome ⓘ (address bar ke left) → Site settings → "Clear &amp; reset" → Chrome band karke dobara is page ko kholo.<br>3) Phir bhi na aaye to screenshot bhejo.</span>'}
+})();
+</script>
+</body></html>
